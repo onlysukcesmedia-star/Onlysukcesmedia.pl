@@ -38,6 +38,24 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     });
+    // Pomocnicze: ciasteczka Meta (_fbp, _fbc) do dopasowania zdarzeń w Conversions API
+    const getCookie = (name) => {
+        const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return match ? decodeURIComponent(match[1]) : '';
+    };
+    // fbclid z linku reklamy zapamiętujemy, bo AdBlock może nie pozwolić pikselowi zapisać _fbc
+    try {
+        const fbclid = new URLSearchParams(window.location.search).get('fbclid');
+        if (fbclid) {
+            localStorage.setItem('osm_fbc', 'fb.1.' + Date.now() + '.' + fbclid);
+        }
+    } catch (e) { /* brak dostępu do localStorage */ }
+    const getFbc = () => {
+        const fromCookie = getCookie('_fbc');
+        if (fromCookie) return fromCookie;
+        try { return localStorage.getItem('osm_fbc') || ''; } catch (e) { return ''; }
+    };
+
     // 3. Obsługa formularza i webhooka
     const contactForm = document.getElementById('contactForm');
     const thankYouPopup = document.getElementById('thankYouPopup');
@@ -109,7 +127,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 email: email,
                 businessProfile: businessProfile,
                 meetingDate: meetingDateFormatted,
-                eventId: leadEventId
+                eventId: leadEventId,
+                // Dane dla Meta Conversions API (wysyłane z Make, działają mimo AdBlocka)
+                fbp: getCookie('_fbp'),
+                fbc: getFbc(),
+                userAgent: navigator.userAgent,
+                eventSourceUrl: window.location.origin + window.location.pathname,
+                eventTime: Math.floor(Date.now() / 1000)
             };
             const webhookUrl = 'https://hook.eu1.make.com/prv7gjy5s4pbhgbmhyg5sbnf9hh2xiaj';
             try {
