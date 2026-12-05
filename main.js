@@ -136,15 +136,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 eventTime: Math.floor(Date.now() / 1000)
             };
             const webhookUrl = 'https://hook.eu1.make.com/prv7gjy5s4pbhgbmhyg5sbnf9hh2xiaj';
+            // Cloudflare Worker: przekazuje zgłoszenie do Make i wysyła Lead do Meta Conversions API
+            const workerUrl = 'https://osm-lead.onlysukcesmedia.workers.dev/';
+            const postJson = (url) => fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload)
+            });
             try {
-                // Wysłanie danych do Make.com metodą POST
-                const response = await fetch(webhookUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(payload)
-                });
+                // Najpierw przez Workera; gdyby nie odpowiadał - bezpośrednio do Make (zgłoszenie nie przepadnie)
+                let response;
+                try {
+                    response = await postJson(workerUrl);
+                    if (!response.ok) throw new Error('Worker status ' + response.status);
+                } catch (workerError) {
+                    console.warn('Worker niedostępny, wysyłam bezpośrednio do Make:', workerError);
+                    response = await postJson(webhookUrl);
+                }
                 // Sprawdzenie czy odpowiedź to sukces (z reguły status 200-299)
                 if (response.ok) {
                     // Meta Pixel: zgłoszenie wysłane = Lead (sygnał dla optymalizacji kampanii)
