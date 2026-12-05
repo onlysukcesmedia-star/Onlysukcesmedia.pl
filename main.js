@@ -99,13 +99,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 minute: '2-digit'
             });
 
+            // Wspólne ID zdarzenia (do deduplikacji, jeśli Lead będzie też wysyłany z Make przez Conversions API)
+            const leadEventId = 'lead_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+
             // Tworzenie payloadu do webhooka
             const payload = {
                 fullName: fullName,
                 phone: phone,
                 email: email,
                 businessProfile: businessProfile,
-                meetingDate: meetingDateFormatted
+                meetingDate: meetingDateFormatted,
+                eventId: leadEventId
             };
             const webhookUrl = 'https://hook.eu1.make.com/prv7gjy5s4pbhgbmhyg5sbnf9hh2xiaj';
             try {
@@ -119,6 +123,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 // Sprawdzenie czy odpowiedź to sukces (z reguły status 200-299)
                 if (response.ok) {
+                    // Meta Pixel: zgłoszenie wysłane = Lead (sygnał dla optymalizacji kampanii)
+                    if (typeof window.fbq === 'function') {
+                        window.fbq('track', 'Lead', {
+                            content_name: 'Konsultacja - formularz',
+                            content_category: 'Gabinet MTT'
+                        }, { eventID: leadEventId });
+                    }
                     // Otwieramy popup z podziękowaniem
                     if (thankYouPopup) {
                         thankYouPopup.classList.remove('hidden');
